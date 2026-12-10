@@ -7,7 +7,7 @@
   <title>ELT Circumcenter</title>
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/geometry.js"></script>
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="js/app.js?v=5"></script>
 </head>
 <body>
   <main>
@@ -52,7 +52,15 @@
       <p id="empty">No points recorded.</p>
       <div class="table-wrap" role="region" aria-label="Recorded GPS points" tabindex="0">
         <table id="points-table" hidden>
-          <thead><tr id="points-columns"></tr></thead>
+          <thead>
+            <tr id="points-columns">
+              <th scope="col" data-column="delete">Delete</th>
+              <th scope="col" data-column="accuracy">GPS Accuracy</th>
+              <th scope="col" data-column="latitude">Latitude</th>
+              <th scope="col" data-column="longitude">Longitude</th>
+              <th scope="col" data-column="zulu">Fix Time (Zulu)</th>
+            </tr>
+          </thead>
           <tbody id="points"></tbody>
         </table>
       </div>
