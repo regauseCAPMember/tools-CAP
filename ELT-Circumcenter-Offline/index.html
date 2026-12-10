@@ -15,6 +15,7 @@
     <section aria-labelledby="estimate-title">
       <h2 id="estimate-title">Estimated ELT</h2>
       <dl>
+        <div class="wide"><dt>Current aircraft GPS · latitude / longitude</dt><dd id="aircraft">—</dd></div>
         <div class="wide"><dt>Latitude / Longitude</dt><dd id="location">—</dd></div>
         <div><dt>Bearing to ELT</dt><dd id="bearing">—</dd></div>
         <div><dt>Distance to ELT</dt><dd id="distance">—</dd></div>
@@ -23,6 +24,18 @@
       </dl>
       <p id="quality" role="status"></p>
     </section>
+    <details class="adf">
+      <summary>ADF · Relative Bearing to ELT</summary>
+      <div class="adf-dial" aria-hidden="true">
+        <span class="adf-top">000</span>
+        <span class="adf-right">090</span>
+        <span class="adf-bottom">180</span>
+        <span class="adf-left">270</span>
+        <div id="adf-needle" hidden></div>
+      </div>
+      <p id="adf-readout">Waiting for a live GPS fix.</p>
+      <p class="adf-reference">Top of dial = current GPS track over the ground.</p>
+    </details>
     <section aria-label="GPS controls">
       <div class="controls">
         <button id="tracking">Start GPS Tracking</button>
@@ -32,11 +45,14 @@
       <p id="notice" role="status" hidden></p>
     </section>
     <section aria-labelledby="points-title">
-      <h2 id="points-title">Recorded Points <span id="count"></span></h2>
+      <div class="points-header">
+        <h2 id="points-title">Recorded Points <span id="count"></span></h2>
+        <button type="button" id="clear-points" disabled>Clear Recorded Points</button>
+      </div>
       <p id="empty">No points recorded.</p>
       <div class="table-wrap" role="region" aria-label="Recorded GPS points" tabindex="0">
         <table id="points-table" hidden>
-          <thead><tr><th scope="col">Fix time (Zulu)</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">GPS accuracy</th><th scope="col">Delete</th></tr></thead>
+          <thead><tr><th scope="col">Delete</th><th scope="col">GPS accuracy</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Fix time (Zulu)</th></tr></thead>
           <tbody id="points"></tbody>
         </table>
       </div>
