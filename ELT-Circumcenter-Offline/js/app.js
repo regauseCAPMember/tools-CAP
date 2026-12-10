@@ -38,12 +38,44 @@ function degrees(value) {
   return String(Math.round(value) % 360).padStart(3, '0') + '° T';
 }
 
+function coordinates(point) {
+  return point.lat.toFixed(6) + ', ' + point.lon.toFixed(6);
+}
+
+function renderAdf(current, bearing, track) {
+  const needle = byId('adf-needle');
+  const readout = byId('adf-readout');
+  const ready = Number.isFinite(bearing) && Number.isFinite(track);
+  needle.hidden = !ready;
+  if (!ready) {
+    needle.style.transform = '';
+    readout.textContent = !current ? 'Waiting for a live GPS fix.'
+      : !estimate.center ? 'Waiting for an ELT estimate.'
+      : !Number.isFinite(bearing) ? 'Bearing unavailable at the estimated ELT position.'
+      : 'Waiting for GPS track.';
+    return;
+  }
+  const relative = (bearing - track + 360) % 360;
+  const rounded = Math.round(relative) % 360;
+  const angle = String(rounded).padStart(3, '0') + '° relative';
+  const direction = rounded === 0 ? 'straight ahead'
+    : rounded === 180 ? 'directly behind'
+    : rounded < 180 ? rounded + '° right of track'
+    : (360 - rounded) + '° left of track';
+  needle.style.transform = 'rotate(' + relative + 'deg)';
+  readout.textContent = angle + ' · ' + direction;
+}
+
 function renderLive() {
   const age = fix ? Math.max(0, Date.now() - fix.time) : Infinity;
   const current = fix && age <= freshFor;
   const toELT = current && estimate.center ? Earth.vector(fix, estimate.center) : null;
-  byId('track').textContent = current && Number.isFinite(fix.track) ? degrees(fix.track) : '—';
-  byId('bearing').textContent = toELT && toELT.metres >= 1 ? degrees(toELT.bearing) : '—';
+  const track = current ? fix.track : null;
+  const bearing = toELT && toELT.metres >= 1 ? toELT.bearing : null;
+  byId('aircraft').textContent = current ? coordinates(fix) : '—';
+  byId('track').textContent = Number.isFinite(track) ? degrees(track) : '—';
+  byId('bearing').textContent = Number.isFinite(bearing) ? degrees(bearing) : '—';
+  renderAdf(current, bearing, track);
   byId('distance').textContent = toELT ? (toELT.metres / 1852).toFixed(2) + ' NM' : '—';
   byId('record').disabled = !current;
   const message = current
@@ -52,10 +84,27 @@ function renderLive() {
   if (byId('gps').textContent !== message) byId('gps').textContent = message;
 }
 
+function deletePointButton(index) {
+  const button = document.createElement('button');
+  button.className = 'delete';
+  button.setAttribute('aria-label', 'Delete recorded point ' + (index + 1));
+  button.append(byId('trash').content.cloneNode(true));
+  button.addEventListener('click', () => {
+    points.splice(index, 1);
+    if (savePoints()) notice('');
+    renderPoints();
+    (byId('points').querySelectorAll('button')[Math.min(index, points.length - 1)] ||
+      byId('tracking')).focus();
+  });
+  return button;
+}
+
+const pointColumns = Array.from(byId('points-columns').cells, header => header.dataset.column);
+
 function renderPoints() {
   estimate = Earth.estimate(points);
   const center = estimate.center;
-  byId('location').textContent = center ? center.lat.toFixed(6) + ', ' + center.lon.toFixed(6) : '—';
+  byId('location').textContent = center ? coordinates(center) : '—';
   byId('precision').textContent = center && points.length > 3 ? estimate.rms.toFixed(1) + ' m' : '—';
   byId('quality').textContent = center ? [
     estimate.weakGeometry ? 'Weak point geometry. The estimate is sensitive to small GPS errors.' : '',
@@ -64,26 +113,23 @@ function renderPoints() {
       : 'Radial RMS measures circle fit. Actual ELT position error is unknown.'
   ].filter(Boolean).join(' ') : estimate.message;
   byId('count').textContent = '(' + points.length + ')';
+  byId('clear-points').disabled = points.length === 0;
   byId('empty').hidden = points.length > 0;
   byId('points-table').hidden = points.length === 0;
   byId('points').replaceChildren(...points.map((point, index) => {
     const row = document.createElement('tr');
-    for (const value of [
-      new Date(point.time).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, 'Z'),
-      point.lat.toFixed(6), point.lon.toFixed(6), '±' + Math.round(point.accuracy) + ' m'
-    ]) row.insertCell().textContent = value;
-    const button = document.createElement('button');
-    button.className = 'delete';
-    button.setAttribute('aria-label', 'Delete recorded point ' + (index + 1));
-    button.append(byId('trash').content.cloneNode(true));
-    button.addEventListener('click', () => {
-      points.splice(index, 1);
-      if (savePoints()) notice('');
-      renderPoints();
-      (byId('points').querySelectorAll('button')[Math.min(index, points.length - 1)] ||
-        byId('tracking')).focus();
-    });
-    row.insertCell().append(button);
+    const values = {
+      delete: deletePointButton(index),
+      accuracy: '±' + Math.round(point.accuracy) + ' m',
+      latitude: point.lat.toFixed(6),
+      longitude: point.lon.toFixed(6),
+      zulu: new Date(point.time).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, 'Z')
+    };
+    for (const column of pointColumns) {
+      const cell = row.insertCell();
+      cell.dataset.column = column;
+      cell.append(values[column]);
+    }
     return row;
   }));
   renderLive();
@@ -140,6 +186,14 @@ byId('record').addEventListener('click', () => {
   points.push({ lat, lon, accuracy, time });
   if (savePoints()) notice('');
   renderPoints();
+});
+
+byId('clear-points').addEventListener('click', () => {
+  if (!points.length || !window.confirm('Delete all recorded points and reset the ELT estimate and ADF for a new sortie?')) return;
+  points = [];
+  if (savePoints()) notice('Recorded points cleared. Ready for a new sortie.');
+  renderPoints();
+  (byId('record').disabled ? byId('tracking') : byId('record')).focus();
 });
 
 renderPoints();
