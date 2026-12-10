@@ -17,7 +17,7 @@ const Earth = (() => {
       bearing: (Math.atan2(east, north) / rad + 360) % 360
     };
   }
-
+ 
   function destination(origin, east, north) {
     const angle = Math.hypot(east, north) / radius;
     const bearing = Math.atan2(east, north);
