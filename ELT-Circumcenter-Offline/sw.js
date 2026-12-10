@@ -1,8 +1,8 @@
 'use strict';
 
 const prefix = 'elt-circumcenter:' + self.registration.scope + ':';
-const version = prefix + 'v1';
-const urls = ['./index.html', './css/app.css', './js/geometry.js', './js/app.js']
+const version = prefix + 'v5';
+const urls = ['./index.html', './css/app.css', './js/geometry.js', './js/app.js?v=5']
   .map(path => new URL(path, self.registration.scope).href);
 const shell = urls[0];
 
