@@ -55,7 +55,7 @@ const Earth = (() => {
     const det = xx * yy - xy * xy;
     const major = (xx + yy + Math.hypot(xx - yy, 2 * xy)) / 2;
     const ratio = major > 0 ? Math.sqrt(Math.max(0, det)) / major : 0;
-    if (ratio < 0.01) return { message: 'Points are too nearly collinear for a stable estimate.' };
+    if (ratio < 0.01) return { message: 'Recorded points lie nearly on a straight line. Add a point off that line to get a stable ELT estimate.' };
     const east = meanX + (yy * xq - xy * yq) / det;
     const north = meanY + (xx * yq - xy * xq) / det;
     const center = destination(origin, east, north);

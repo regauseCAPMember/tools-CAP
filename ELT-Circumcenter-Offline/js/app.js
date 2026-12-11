@@ -7,6 +7,7 @@ let points = [];
 let estimate;
 let watchId = null;
 let fix = null;
+let trackAnchor = null;
 let gpsMessage = 'GPS tracking stopped.';
 
 function notice(message) {
@@ -40,6 +41,24 @@ function degrees(value) {
 
 function coordinates(point) {
   return point.lat.toFixed(6) + ', ' + point.lon.toFixed(6);
+}
+
+function trackFromFix(next, heading) {
+  if (trackAnchor && next.time <= trackAnchor.time) return null;
+  if (Number.isFinite(heading) && heading >= 0 && heading < 360) {
+    trackAnchor = next;
+    return heading;
+  }
+  if (!trackAnchor || next.time - trackAnchor.time > freshFor) {
+    trackAnchor = next;
+    return null;
+  }
+  // Use movement only when the fixes are far enough apart to distinguish it from GPS jitter.
+  const movement = Earth.vector(next, trackAnchor);
+  const minimum = Math.max(15, next.accuracy + trackAnchor.accuracy);
+  if (movement.metres < minimum) return null;
+  trackAnchor = next;
+  return (movement.bearing + 180) % 360;
 }
 
 function renderCompassCard(track) {
@@ -82,15 +101,15 @@ function renderLive() {
   const track = current ? fix.track : null;
   const bearing = toELT && toELT.metres >= 1 ? toELT.bearing : null;
   byId('aircraft').textContent = current ? coordinates(fix) : '—';
-  byId('track').textContent = Number.isFinite(track) ? degrees(track) : '—';
+  byId('track').textContent = Number.isFinite(track) ? degrees(track) : current ? 'Waiting for movement' : '—';
   byId('bearing').textContent = Number.isFinite(bearing) ? degrees(bearing) : '—';
-  renderAdf(current, bearing, track);
   byId('distance').textContent = toELT ? (toELT.metres / 1852).toFixed(2) + ' NM' : '—';
   byId('record').disabled = !current;
   const message = current
     ? 'GPS fix ±' + Math.round(fix.accuracy) + ' m · ' + Math.floor(age / 1000) + ' s old'
     : fix ? 'GPS fix is stale. Waiting for a fresh update.' : gpsMessage;
   if (byId('gps').textContent !== message) byId('gps').textContent = message;
+  renderAdf(current, bearing, track);
 }
 
 function deletePointButton(index) {
@@ -125,6 +144,7 @@ function renderPoints() {
   byId('clear-points').disabled = points.length === 0;
   byId('empty').hidden = points.length > 0;
   byId('points-table').hidden = points.length === 0;
+  renderLive();
   byId('points').replaceChildren(...points.map((point, index) => {
     const row = document.createElement('tr');
     const values = {
@@ -141,13 +161,13 @@ function renderPoints() {
     }
     return row;
   }));
-  renderLive();
 }
 
 function stopTracking(message) {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
   fix = null;
+  trackAnchor = null;
   gpsMessage = message;
   byId('tracking').textContent = 'Start GPS Tracking';
   renderLive();
@@ -166,7 +186,9 @@ byId('tracking').addEventListener('click', () => {
   watchId = navigator.geolocation.watchPosition(position => {
     if (watchId === null) return;
     const { latitude, longitude, accuracy, heading } = position.coords;
-    fix = { lat: latitude, lon: longitude, accuracy, track: heading, time: position.timestamp };
+    if (fix && position.timestamp <= fix.time) return;
+    const next = { lat: latitude, lon: longitude, accuracy, time: position.timestamp };
+    fix = { ...next, track: trackFromFix(next, heading) };
     renderLive();
   }, error => {
     if (watchId === null) return;
@@ -175,6 +197,7 @@ byId('tracking').addEventListener('click', () => {
       return;
     }
     fix = null;
+    trackAnchor = null;
     gpsMessage = 'Waiting for GPS. Keep the app open where the device can receive a fix.';
     renderLive();
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
