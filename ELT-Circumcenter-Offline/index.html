@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101c29">
   <title>ELT Circumcenter</title>
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/app.css?v=7">
   <script defer src="js/geometry.js"></script>
-  <script defer src="js/app.js?v=5"></script>
+  <script defer src="js/app.js?v=7"></script>
 </head>
 <body>
   <main>
@@ -27,14 +27,17 @@
     <details class="adf">
       <summary>ADF · Relative Bearing to ELT</summary>
       <div class="adf-dial" aria-hidden="true">
-        <span class="adf-top">000</span>
-        <span class="adf-right">090</span>
-        <span class="adf-bottom">180</span>
-        <span class="adf-left">270</span>
+        <div id="adf-card" hidden>
+          <span class="adf-top"><b>N</b></span>
+          <span class="adf-right"><b>E</b></span>
+          <span class="adf-bottom"><b>S</b></span>
+          <span class="adf-left"><b>W</b></span>
+        </div>
         <div id="adf-needle" hidden></div>
+        <div class="adf-aircraft"></div>
       </div>
       <p id="adf-readout">Waiting for a live GPS fix.</p>
-      <p class="adf-reference">Top of dial = current GPS track over the ground.</p>
+      <p class="adf-reference">True north reference · Top of dial = aircraft GPS track.</p>
     </details>
     <section aria-label="GPS controls">
       <div class="controls">
