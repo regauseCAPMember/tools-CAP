@@ -8,6 +8,10 @@ let estimate;
 let watchId = null;
 let fix = null;
 let trackAnchor = null;
+let recentTrack = null;
+let deviceHeading = null;
+let compassOffset = null;
+const compassSwitchSpeed = 4.47; // Approximately 10 mph, in metres per second.
 let gpsMessage = 'GPS tracking stopped.';
 
 function notice(message) {
@@ -43,23 +47,89 @@ function coordinates(point) {
   return point.lat.toFixed(6) + ', ' + point.lon.toFixed(6);
 }
 
-function trackFromFix(next, heading) {
-  if (trackAnchor && next.time <= trackAnchor.time) return null;
-  if (Number.isFinite(heading) && heading >= 0 && heading < 360) {
+function trackFromFix(next, heading, speed) {
+  if (Number.isFinite(heading) && heading >= 0 && heading < 360 && speed !== 0) {
     trackAnchor = next;
+    recentTrack = { angle: heading, time: next.time };
     return heading;
   }
-  if (!trackAnchor || next.time - trackAnchor.time > freshFor) {
+  if (!trackAnchor || next.time - trackAnchor.time > freshFor || speed === 0) {
     trackAnchor = next;
+    recentTrack = null;
     return null;
   }
-  // Use movement only when the fixes are far enough apart to distinguish it from GPS jitter.
+  // Accumulate motion across fixes, then keep the result briefly between updates.
   const movement = Earth.vector(next, trackAnchor);
   const minimum = Math.max(15, next.accuracy + trackAnchor.accuracy);
-  if (movement.metres < minimum) return null;
-  trackAnchor = next;
-  return (movement.bearing + 180) % 360;
+  if (movement.metres >= minimum) {
+    recentTrack = { angle: (movement.bearing + 180) % 360, time: next.time };
+    trackAnchor = next;
+  }
+  return recentTrack && next.time - recentTrack.time <= 5000 ? recentTrack.angle : null;
 }
+
+function compassHeading(event) {
+  const safariHeading = event.webkitCompassHeading;
+  const accuracy = event.webkitCompassAccuracy;
+  if (Number.isFinite(safariHeading) && safariHeading >= 0) {
+    return !Number.isFinite(accuracy) || (accuracy >= 0 && accuracy <= 25)
+      ? safariHeading % 360 : null;
+  }
+  if (event.absolute && Number.isFinite(event.alpha) &&
+      Number.isFinite(event.beta) && Math.abs(event.beta) < 75) {
+    return (360 - event.alpha) % 360;
+  }
+  return null;
+}
+
+function receiveCompass(event) {
+  const angle = compassHeading(event);
+  if (!Number.isFinite(angle)) return;
+  const now = Date.now();
+  if (deviceHeading && now - deviceHeading.time < 100) return;
+  deviceHeading = { angle, time: now };
+  renderLive();
+}
+
+function adfDirection(current, track) {
+  const sensorFresh = deviceHeading && Date.now() - deviceHeading.time <= 2000;
+  const moving = current && Number.isFinite(fix.speed) && fix.speed >= compassSwitchSpeed;
+  const useCompass = current && !moving && sensorFresh && compassOffset !== null &&
+    (Number.isFinite(fix.speed) || !Number.isFinite(track));
+  byId('adf-reference').textContent = useCompass
+    ? 'GPS-aligned compass · Device pointing direction'
+    : 'True north reference · GPS track';
+  if (deviceHeading) byId('compass-status').textContent = compassOffset === null
+    ? 'Compass detected. Align the top of the device with travel above 10 mph to establish a reference.'
+    : 'Compass reference set. Keep the top of the device aligned with the aircraft for aircraft-relative indications.';
+  return useCompass ? (deviceHeading.angle + compassOffset + 360) % 360 : track;
+}
+
+byId('compass').addEventListener('click', async () => {
+  const button = byId('compass');
+  const status = byId('compass-status');
+  const orientation = window.DeviceOrientationEvent;
+  if (!orientation) {
+    status.textContent = 'Device compass is unavailable in this browser.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    if (typeof orientation.requestPermission === 'function' &&
+        await orientation.requestPermission(true) !== 'granted') {
+      status.textContent = 'Device compass permission was denied.';
+      button.disabled = false;
+      return;
+    }
+    window.addEventListener('deviceorientationabsolute', receiveCompass);
+    window.addEventListener('deviceorientation', receiveCompass);
+    button.textContent = 'Device Compass Enabled';
+    status.textContent = 'Waiting for a usable compass reading. Hold the device roughly flat.';
+  } catch {
+    status.textContent = 'Could not enable the device compass.';
+    button.disabled = false;
+  }
+});
 
 function renderCompassCard(track) {
   const card = byId('adf-card');
@@ -80,7 +150,7 @@ function renderAdf(current, bearing, track) {
     readout.textContent = !current ? 'Waiting for a live GPS fix.'
       : !estimate.center ? 'Waiting for an ELT estimate.'
       : !Number.isFinite(bearing) ? 'Bearing unavailable at the estimated ELT position.'
-      : 'Waiting for GPS track.';
+      : 'Waiting for GPS track or an aligned device compass.';
     return;
   }
   const relative = (bearing - track + 360) % 360;
@@ -88,8 +158,8 @@ function renderAdf(current, bearing, track) {
   const angle = String(rounded).padStart(3, '0') + '° relative';
   const direction = rounded === 0 ? 'straight ahead'
     : rounded === 180 ? 'directly behind'
-    : rounded < 180 ? rounded + '° right of track'
-    : (360 - rounded) + '° left of track';
+    : rounded < 180 ? rounded + '° right'
+    : (360 - rounded) + '° left';
   needle.style.transform = 'rotate(' + relative + 'deg)';
   readout.textContent = angle + ' · ' + direction;
 }
@@ -109,7 +179,7 @@ function renderLive() {
     ? 'GPS fix ±' + Math.round(fix.accuracy) + ' m · ' + Math.floor(age / 1000) + ' s old'
     : fix ? 'GPS fix is stale. Waiting for a fresh update.' : gpsMessage;
   if (byId('gps').textContent !== message) byId('gps').textContent = message;
-  renderAdf(current, bearing, track);
+  renderAdf(current, bearing, adfDirection(current, track));
 }
 
 function deletePointButton(index) {
@@ -168,6 +238,8 @@ function stopTracking(message) {
   watchId = null;
   fix = null;
   trackAnchor = null;
+  recentTrack = null;
+  compassOffset = null;
   gpsMessage = message;
   byId('tracking').textContent = 'Start GPS Tracking';
   renderLive();
@@ -185,10 +257,14 @@ byId('tracking').addEventListener('click', () => {
   gpsMessage = 'Waiting for a GPS fix…';
   watchId = navigator.geolocation.watchPosition(position => {
     if (watchId === null) return;
-    const { latitude, longitude, accuracy, heading } = position.coords;
+    const { latitude, longitude, accuracy, heading, speed } = position.coords;
     if (fix && position.timestamp <= fix.time) return;
-    const next = { lat: latitude, lon: longitude, accuracy, time: position.timestamp };
-    fix = { ...next, track: trackFromFix(next, heading) };
+    const next = { lat: latitude, lon: longitude, accuracy, speed, time: position.timestamp };
+    fix = { ...next, track: trackFromFix(next, heading, speed) };
+    if (speed >= compassSwitchSpeed && Number.isFinite(fix.track) &&
+        deviceHeading && Date.now() - deviceHeading.time <= 2000) {
+      compassOffset = fix.track - deviceHeading.angle;
+    }
     renderLive();
   }, error => {
     if (watchId === null) return;
@@ -198,6 +274,7 @@ byId('tracking').addEventListener('click', () => {
     }
     fix = null;
     trackAnchor = null;
+    recentTrack = null;
     gpsMessage = 'Waiting for GPS. Keep the app open where the device can receive a fix.';
     renderLive();
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
