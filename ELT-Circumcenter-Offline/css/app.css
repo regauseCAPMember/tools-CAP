@@ -13,7 +13,7 @@ h1 { margin: 0; font-size: clamp(1.7rem, 6vw, 2.5rem); }
 h2 { font-size: 1.12rem; margin: 0 0 .8rem; }
 p, dt, th, #count { color: #bccede; }
 p { margin: .65rem 0 0; }
-section { margin-top: 1rem; padding: 1rem; border: 1px solid #35495b; border-radius: .8rem; background: #182735; }
+section, .adf { margin-top: 1rem; padding: 1rem; border: 1px solid #35495b; border-radius: .8rem; background: #182735; }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; }
 dl div { background: #101c29; padding: .65rem; border-radius: .5rem; }
 .wide { grid-column: 1 / -1; }
@@ -28,3 +28,58 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { border-bottom: 1px solid #35495b; padding: .45rem .55rem; white-space: nowrap; }
 .delete { min-width: 44px; padding: .35rem; color: #ffc5bf; }
 .delete svg { vertical-align: middle; }
+
+.adf summary { cursor: pointer; font-size: 1.12rem; font-weight: 700; }
+.adf summary:focus-visible { outline: 3px solid #f6cf80; outline-offset: 4px; }
+.adf-dial {
+  position: relative;
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  margin: 1rem auto 0;
+  border: .35rem solid #58768c;
+  border-radius: 50%;
+  background: #101820;
+  color: #b7c8d7;
+  font-size: clamp(1rem, 5vw, 1.5rem);
+}
+#adf-card { position: absolute; inset: 0; transform: rotate(var(--card-angle)); }
+#adf-card::before, #adf-card::after {
+  content: "";
+  position: absolute;
+  background: #58768c;
+}
+#adf-card::before { inset: 7% calc(50% - 1px); }
+#adf-card::after { inset: calc(50% - 1px) 7%; }
+#adf-card span { position: absolute; z-index: 1; line-height: 1; }
+#adf-card b { display: block; transform: rotate(var(--label-angle)); }
+.adf-top, .adf-bottom { left: 50%; transform: translateX(-50%); }
+.adf-top { top: 4%; }
+.adf-bottom { bottom: 4%; }
+.adf-left, .adf-right { top: 50%; transform: translateY(-50%); }
+.adf-left { left: 4%; }
+.adf-right { right: 4%; }
+#adf-needle { position: absolute; z-index: 2; inset: 0; }
+#adf-needle::before {
+  content: "";
+  position: absolute;
+  top: 13%;
+  bottom: 44%;
+  left: 48%;
+  right: 48%;
+  border-radius: 1rem;
+  background: #ff4e40;
+}
+.adf-aircraft {
+  position: absolute;
+  z-index: 3;
+  width: 10%;
+  height: 10%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: #47d687;
+}
+#adf-readout, .adf-reference { text-align: center; }
+#adf-readout { color: #91f0e0; font-weight: 700; }
+
