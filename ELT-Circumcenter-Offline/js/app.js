@@ -42,7 +42,16 @@ function coordinates(point) {
   return point.lat.toFixed(6) + ', ' + point.lon.toFixed(6);
 }
 
+function renderCompassCard(track) {
+  const card = byId('adf-card');
+  card.hidden = !Number.isFinite(track);
+  if (card.hidden) return;
+  card.style.setProperty('--card-angle', -track + 'deg');
+  card.style.setProperty('--label-angle', track + 'deg');
+}
+
 function renderAdf(current, bearing, track) {
+  renderCompassCard(track);
   const needle = byId('adf-needle');
   const readout = byId('adf-readout');
   const ready = Number.isFinite(bearing) && Number.isFinite(track);
